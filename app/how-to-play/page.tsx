@@ -12,6 +12,7 @@ import {
   RegionExample,
   Swatch,
 } from "@/components/rule-diagrams"
+import { ThemeDayPalette } from "@/components/board-palette"
 import { OG_IMAGE_SIZE, ogImagePath } from "@/lib/og"
 
 const TITLE = "How to Play Tridoku: Rules of Triangular Sudoku"
@@ -63,6 +64,7 @@ function Rule({ n, title, children, diagram }: { n: number; title: string; child
 export default function HowToPlayPage() {
   return (
     <div className="min-h-screen bg-background">
+      <ThemeDayPalette />
       <header className="border-b border-border">
         <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-3">
           <Link href="/" className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
