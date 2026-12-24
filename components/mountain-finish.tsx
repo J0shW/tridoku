@@ -2,12 +2,13 @@
 
 // The Mountain finish (TRI-107, second take, Josh 22 Nov). When you solve a run:
 //   0.00 s  the board turns into a snowy mountain: a lit face, a shaded face and a ridge
-//   0.35 s  a skier drops from the peak and accelerates hard down the face in a tuck
-//   1.11 s  the turn: they sink and set their edges, carve hard right leaning into the hill,
-//           then rise and push off the right of the screen. Snow sprays off the ski tails,
+//   0.35 s  a skier drops from the peak and links two carves down the face, one each way,
+//           each throwing a puff of snow (24 Dec: one straight drop was too fast to read)
+//   1.80 s  the last turn: they sink and set their edges, carve hard right leaning into the
+//           hill, then rise and push off the right of the screen. Snow sprays off the ski tails,
 //           building into big round snowballs that fly off the left of the screen
-//   1.59 s  the snow swoops back in from the left, a wave across the whole screen
-//   2.04 s  the lift ticket springs up as the wave sweeps past it and off to the right
+//   2.28 s  the snow swoops back in from the left, a wave across the whole screen
+//   2.73 s  the lift ticket springs up as the wave sweeps past it and off to the right
 // At Christmas, Santa crosses first, on his own, and the rest starts SANTA_LEAD later.
 // Everything moves with transform and opacity only (the Web Animations API), so phones run
 // it on the compositor. A tap skips straight to the ticket. Reduced motion never mounts this.
@@ -21,15 +22,15 @@ import type { ThemeDay } from "@/lib/theme-days"
 const T = {
   mountainIn: 420,
   skierStart: 350,
-  descent: 760, // peak to the turn, accelerating
-  turn: 360, // sink, carve hard right on edge, rise out
-  exit: 220, // a fast push off the right of the screen
+  descent: 1450, // peak to the last turn, through two linked carves
+  turn: 400, // sink, carve hard right on edge, rise out
+  exit: 280, // a fast push off the right of the screen
   spray: 440, // snow flung off the left of the screen
   swoopAfter: 480, // from the start of the turn: the wave comes back as the last spray leaves
   swoop: 1000, // the wave across the screen, left to right
 }
-// Christmas (TRI-100): Santa has the sky to himself before the skier sets off
-const SANTA_LEAD = 1700
+// Christmas (TRI-100): Santa has the sky to himself before the skier sets off; he's well past the peak by then
+const SANTA_LEAD = 1300
 const SANTA_FLIGHT = 2100
 const TURN_AT = T.skierStart + T.descent
 const SWOOP_AT = TURN_AT + T.swoopAfter
@@ -46,15 +47,56 @@ const bez = (p0: Pt, p1: Pt, p2: Pt, p3: Pt, t: number): Pt => {
     u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1],
   ]
 }
-// The line down: a long, gently curving drop to the left of centre, then a tight hook right
+type Curve = [Pt, Pt, Pt, Pt]
+// The line down: out to the left, a carve back to the right, a carve back to the left, then
+// a tight hook right
 const PEAK: Pt = [9, 0.55]
-const DROP: [Pt, Pt, Pt, Pt] = [PEAK, [8.7, 4.2], [6.5, 8.6], [7.2, 12.6]]
-const HOOK: [Pt, Pt, Pt, Pt] = [[7.2, 12.6], [7.6, 14.2], [9.2, 14.5], [11.2, 14.1]]
+const RUN: Curve[] = [
+  [PEAK, [8.6, 1.9], [7.5, 2.9], [7.5, 4.5]],
+  [[7.5, 4.5], [7.5, 6.3], [11.1, 6.3], [11.1, 8.2]],
+  [[11.1, 8.2], [11.1, 10.3], [6.7, 10.6], [7.2, 12.6]],
+]
+const HOOK: Curve = [[7.2, 12.6], [7.6, 14.2], [9.2, 14.5], [11.2, 14.1]]
 // Through the turn the skier slows into the apex as the edges bite, then shoots out
 const turnProgress = (s: number) => s + 0.1 * Math.sin(2 * Math.PI * s)
 
+
+// The run as evenly spaced points, so the skier's speed is set by time and not by the curves
+const RUN_POINTS: { p: Pt; d: number }[] = []
+for (const curve of RUN)
+  for (let i = RUN_POINTS.length ? 1 : 0; i <= 40; i++) {
+    const p = bez(...curve, i / 40)
+    const last = RUN_POINTS.at(-1)
+    RUN_POINTS.push({ p, d: last ? last.d + Math.hypot(p[0] - last.p[0], p[1] - last.p[1]) : 0 })
+  }
+const RUN_LENGTH = RUN_POINTS[RUN_POINTS.length - 1].d
+const HOOK_LENGTH = Array.from({ length: 20 }, (_, i) => [bez(...HOOK, i / 20), bez(...HOOK, (i + 1) / 20)]).reduce(
+  (sum, [a, b]) => sum + Math.hypot(b[0] - a[0], b[1] - a[1]),
+  0,
+)
+/** The point a fraction of the way down the run, by distance */
+function runAt(f: number): Pt {
+  const d = Math.min(1, Math.max(0, f)) * RUN_LENGTH
+  const i = Math.max(1, RUN_POINTS.findIndex((q) => q.d >= d))
+  const a = RUN_POINTS[i - 1]
+  const b = RUN_POINTS[i]
+  const k = (d - a.d) / (b.d - a.d)
+  return [a.p[0] + (b.p[0] - a.p[0]) * k, a.p[1] + (b.p[1] - a.p[1]) * k]
+}
+// Distance covered by time: pushes off from the peak, then holds a steady speed
+const PUSH = 0.35
+const covered = (t: number) => (t < PUSH ? (t * t) / (2 * PUSH) : t - PUSH / 2) / (1 - PUSH / 2)
+const reached = (f: number) => f * (1 - PUSH / 2) + PUSH / 2
+// When each linked carve peaks (as a fraction of the descent), and which way it leaves
+const CARVES = [
+  { t: reached(RUN_POINTS[40].d / RUN_LENGTH), to: 1 },
+  { t: reached(RUN_POINTS[80].d / RUN_LENGTH), to: -1 },
+]
+const CARVE_HALF = 0.1 // half a carve, as a fraction of the descent
+
 const SNOWBALLS = 80
-const FLAKES = 48 // the spray off the skis
+const FLAKES = 48 // the spray off the skis in the last turn
+const PUFF = 14 // the spray off each linked carve
 
 function seeded(seed: number) {
   let t = seed
@@ -74,7 +116,7 @@ interface SkierRefs {
 }
 
 /**
- * A skier about 34 px tall, drawn round the feet (17, 30), in two poses. The tuck faces
+ * A skier about 60 px tall, drawn round the feet (17, 30), in two poses. The tuck faces
  * right (flipped to face left). The carve is the turn itself: skis on edge heading down
  * and right toward us, knees and hips driven into the turn, shoulders countered back over
  * the outside ski and the inside pole planting.
@@ -82,7 +124,7 @@ interface SkierRefs {
 function SkierFigure({ tuckRef, skisRef, bodyRef, carveRef }: SkierRefs) {
   const pivot = { transformOrigin: "17px 30px", transformBox: "view-box" } as const
   return (
-    <svg width="34" height="34" viewBox="0 0 34 34" overflow="visible" aria-hidden="true" style={{ transform: "scale(1.35)", transformOrigin: "17px 30px" }}>
+    <svg width="34" height="34" viewBox="0 0 34 34" overflow="visible" aria-hidden="true" style={{ transform: "scale(1.75)", transformOrigin: "17px 30px" }}>
       <g ref={tuckRef}>
         <g ref={skisRef} style={pivot}>
           <path d="M3 30.5h26.5c1.4 0 2.5-.7 3-1.6" fill="none" stroke="#1c2733" strokeWidth="2" strokeLinecap="round" />
@@ -188,16 +230,29 @@ export function MountainFinish({ run, themeDay = null, onTicket }: MountainFinis
     const states: { at: number; p: Pt; flip: number; scale: number; pose: Pose }[] = []
     const tuck = (ski: number, lean: number, sink = 1): Pose => ({ tuck: 1, ski, lean, sink, carveLean: 0, carveSink: 1 })
     const carve = (lean: number, sink: number): Pose => ({ tuck: 0, ski: 0, lean: 0, sink: 1, carveLean: lean, carveSink: sink })
-    // Drop: from the peak, accelerating (t² timing), heading down and left, so the skier
-    // faces left (flip) in a tuck with skis along the fall line
-    const N = 16
+    // Down the face: a tuck along the line, and at each bend a carve on edge, leaning in.
+    // The skier faces the way they're travelling and swaps over as each carve starts.
+    const N = 58
     let lastSki = 0
     for (let i = 0; i <= N; i++) {
-      const s = i / N
-      const p = toPx(bez(...DROP, s * s))
-      const q = toPx(bez(...DROP, Math.min(1, s * s + 0.02)))
-      lastSki = Math.min(55, ((Math.atan2(q[1] - p[1], Math.abs(q[0] - p[0]) + 0.001) * 180) / Math.PI) * 0.75)
-      states.push({ at: s * T.descent, p, flip: -1, scale: 0.92 + 0.08 * s, pose: tuck(lastSki, 8 + s * 6) })
+      const t = i / N
+      const f = covered(t)
+      const p = toPx(runAt(f))
+      const a = toPx(runAt(f - 0.01))
+      const b = toPx(runAt(f + 0.01))
+      const slope = (Math.atan2(b[1] - a[1], Math.abs(b[0] - a[0]) + 0.001) * 180) / Math.PI
+      lastSki = Math.min(50, slope * 0.75)
+      let flip = -1
+      let pose = tuck(lastSki, 10)
+      for (const c of CARVES) {
+        const k = (t - c.t) / CARVE_HALF
+        if (k > -1) flip = c.to
+        if (Math.abs(k) < 1) {
+          const bite = Math.cos((Math.PI / 2) * k)
+          pose = carve(4 + 12 * bite, 0.96 - 0.1 * bite)
+        }
+      }
+      states.push({ at: t * T.descent, p, flip, scale: 0.85 + 0.15 * t, pose })
     }
     // The turn. First the skier sinks and sets the edges (still facing left), then carves
     // round on edge, leaning in, then rises and points the skis off to the right.
@@ -253,17 +308,21 @@ export function MountainFinish({ run, themeDay = null, onTicket }: MountainFinis
       emit(st, st.at)
     })
     const timing = { duration: total, delay: T.skierStart + wait }
-    play(skier, [{ opacity: 0, offset: 0 }, { opacity: 1, offset: 0.04 }], timing)
+    // The last frame matters: without it the browser fades back to the element's own opacity, 0
+    play(skier, [{ opacity: 0, offset: 0 }, { opacity: 1, offset: 0.04 }, { opacity: 1, offset: 1 }], timing)
     play(skier.firstElementChild, frames, timing)
     play(tuckRef.current, tuckF, timing)
     play(carveRef.current, carveF, timing)
     play(skisRef.current, skis, timing)
     play(bodyRef.current, body, timing)
 
-    // The track carves in behind the skier
-    for (const path of trackRefs.current) {
-      play(path, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: T.descent + T.turn, delay: T.skierStart + wait, easing: "cubic-bezier(0.55, 0, 0.9, 0.55)" })
-    }
+    // The tracks carve in behind the skier, in step with them: down the run, then the turn
+    const down = RUN_LENGTH / (RUN_LENGTH + HOOK_LENGTH)
+    const runShare = T.descent / (T.descent + T.turn)
+    const drawn: Keyframe[] = []
+    for (let i = 0; i <= 12; i++) drawn.push({ offset: (i / 12) * runShare, strokeDashoffset: 1 - covered(i / 12) * down })
+    for (let i = 1; i <= 8; i++) drawn.push({ offset: runShare + (i / 8) * (1 - runShare), strokeDashoffset: (1 - turnProgress(i / 8)) * (1 - down) })
+    for (const path of trackRefs.current) play(path, drawn, { duration: T.descent + T.turn, delay: T.skierStart + wait })
 
     // 3. The snow. As the edges bite, snow sprays off the tails of the skis, away from the
     // turn: up and to the left. Through the carve it builds into big snowballs that fly off
@@ -290,10 +349,7 @@ export function MountainFinish({ run, themeDay = null, onTicket }: MountainFinis
     const turnAt = (s: number) => TURN_AT + wait + s * T.turn
 
     // The spray off the skis: small, fast and short-lived, the most at the apex
-    const flakes = Array.from(sprayLayer.children) as HTMLElement[]
-    flakes.forEach((flake) => {
-      const s = 0.14 + 0.86 * ((rand() + rand()) / 2)
-      const { x, y, dir } = sprayFrom(s)
+    const throwFlake = (flake: HTMLElement, { x, y, dir }: { x: number; y: number; dir: Pt }, start: number) => {
       const size = (5 + rand() * 12) * unit
       flake.style.width = flake.style.height = `${size}px`
       const angle = Math.atan2(dir[1], dir[0]) + (rand() - 0.5) * 0.9
@@ -311,7 +367,22 @@ export function MountainFinish({ run, themeDay = null, onTicket }: MountainFinis
         })
       }
       // Hidden until it's thrown (no backwards fill)
-      anims.current.push(flake.animate(kf, { duration: life * 1000, delay: turnAt(s), easing: "cubic-bezier(0.2, 0.6, 0.4, 1)", fill: "forwards" }))
+      anims.current.push(flake.animate(kf, { duration: life * 1000, delay: start, easing: "cubic-bezier(0.2, 0.6, 0.4, 1)", fill: "forwards" }))
+    }
+    const flakes = Array.from(sprayLayer.children) as HTMLElement[]
+    flakes.slice(0, FLAKES).forEach((flake) => {
+      const s = 0.14 + 0.86 * ((rand() + rand()) / 2)
+      throwFlake(flake, sprayFrom(s), turnAt(s))
+    })
+    // Each linked carve throws a puff to the outside of its bend. Its own random numbers, so
+    // the last turn and the wave stay as they were
+    const puffRand = seeded(23)
+    flakes.slice(FLAKES).forEach((flake, i) => {
+      const c = CARVES[Math.floor(i / PUFF)]
+      const t = c.t + (puffRand() - 0.35) * CARVE_HALF
+      const [px, py] = toPx(runAt(covered(t)))
+      const from = { x: box.left + px - c.to * 12 * unit, y: box.top + py + 2 * unit, dir: [-c.to * 0.9, -0.3] as Pt }
+      throwFlake(flake, from, T.skierStart + wait + t * T.descent)
     })
 
     const balls = Array.from(burst.children) as HTMLElement[]
@@ -474,13 +545,17 @@ export function MountainFinish({ run, themeDay = null, onTicket }: MountainFinis
             <path d="M8.2 4.6q.9-.3 1.6 0" />
           </g>
           {/* Two ski tracks, carved in as the skier passes */}
-          {[-0.1, 0.1].map((o, i) => (
+          {[-0.12, 0.12].map((o, i) => (
             <path
               key={o}
               ref={(el) => {
                 trackRefs.current[i] = el
               }}
-              d={`M${DROP[0][0] + o} ${DROP[0][1]} C${DROP[1][0] + o} ${DROP[1][1]} ${DROP[2][0] + o} ${DROP[2][1]} ${DROP[3][0] + o} ${DROP[3][1]} C${HOOK[1][0] + o} ${HOOK[1][1] + o} ${HOOK[2][0]} ${HOOK[2][1] + o} ${HOOK[3][0]} ${HOOK[3][1] + o}`}
+              d={
+                `M${PEAK[0] + o} ${PEAK[1]}` +
+                RUN.map(([, a, b, c]) => `C${a[0] + o} ${a[1]} ${b[0] + o} ${b[1]} ${c[0] + o} ${c[1]}`).join("") +
+                `C${HOOK[1][0] + o} ${HOOK[1][1] + o} ${HOOK[2][0]} ${HOOK[2][1] + o} ${HOOK[3][0]} ${HOOK[3][1] + o}`
+              }
               pathLength={1}
               fill="none"
               stroke="var(--mf-track)"
@@ -524,7 +599,7 @@ export function MountainFinish({ run, themeDay = null, onTicket }: MountainFinis
               </div>
             )}
             <div ref={sprayRef} className="snow-burst" aria-hidden="true">
-              {Array.from({ length: FLAKES }, (_, i) => (
+              {Array.from({ length: FLAKES + PUFF * CARVES.length }, (_, i) => (
                 <span key={i} className="snowball ski-spray" />
               ))}
             </div>
