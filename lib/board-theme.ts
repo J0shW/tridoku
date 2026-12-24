@@ -1,10 +1,13 @@
-// Which board theme to show (TRI-102, TRI-101): Classic (today's look) or Mountain.
-// Players pick it in the game's More menu, and it's remembered on the device. Classic is the
-// default. `?theme=mountain` (or `classic`) in a link also switches it.
+// Which board theme to show (TRI-102, TRI-101): Mountain (the default) or Classic.
+// Players pick it in the game's More menu, and it's remembered on the device.
+// `?theme=mountain` (or `classic`) in a link also switches it.
 
 import { BOARD_THEMES, type BoardTheme } from './palettes.ts'
 
 export const BOARD_THEME_KEY = 'tridoku-board-theme'
+
+/** What players see until they pick a look themselves. */
+export const DEFAULT_BOARD_THEME: BoardTheme = 'mountain'
 
 /** Whether players can see and change the theme. On everywhere since the trailhead (TRI-101). */
 export const THEME_PICKER_ENABLED = true
@@ -12,14 +15,14 @@ export const THEME_PICKER_ENABLED = true
 const isTheme = (v: string | null): v is BoardTheme => v !== null && (BOARD_THEMES as string[]).includes(v)
 
 export function readBoardTheme(): BoardTheme {
-  if (!THEME_PICKER_ENABLED || typeof window === 'undefined') return 'classic'
+  if (!THEME_PICKER_ENABLED || typeof window === 'undefined') return DEFAULT_BOARD_THEME
   try {
     const asked = new URLSearchParams(window.location.search).get('theme')
     if (isTheme(asked)) localStorage.setItem(BOARD_THEME_KEY, asked)
     const stored = localStorage.getItem(BOARD_THEME_KEY)
-    return isTheme(stored) ? stored : 'classic'
+    return isTheme(stored) ? stored : DEFAULT_BOARD_THEME
   } catch {
-    return 'classic'
+    return DEFAULT_BOARD_THEME
   }
 }
 
@@ -38,7 +41,7 @@ export function saveBoardTheme(theme: BoardTheme): void {
 
 /**
  * The theme as a store for useSyncExternalStore: the server and the first client render
- * both see Classic (so hydration matches), then the client switches to the saved theme.
+ * both see the default (so hydration matches), then the client switches to the saved theme.
  */
 export const boardThemeStore = {
   subscribe(listener: () => void) {
@@ -50,7 +53,7 @@ export const boardThemeStore = {
     return current
   },
   getServer(): BoardTheme {
-    return "classic"
+    return DEFAULT_BOARD_THEME
   },
 }
 
@@ -63,10 +66,12 @@ export function applyLook(theme: BoardTheme, run: string, root: HTMLElement = do
 
 /**
  * Runs before the app paints (app/layout.tsx), so a Mountain player doesn't see a flash
- * of Classic.
+ * of Classic. Falls back to the default if storage is blocked.
  */
-export const BOARD_THEME_SCRIPT = `(function(){try{
+export const BOARD_THEME_SCRIPT = `(function(){var t = null; try{
   var q = new URLSearchParams(location.search).get('theme');
-  var t = (q === 'mountain' || q === 'classic') ? q : localStorage.getItem(${JSON.stringify(BOARD_THEME_KEY)});
+  t = (q === 'mountain' || q === 'classic') ? q : localStorage.getItem(${JSON.stringify(BOARD_THEME_KEY)});
+}catch(e){}
+  if (t !== 'mountain' && t !== 'classic') t = ${JSON.stringify(DEFAULT_BOARD_THEME)};
   if (t === 'mountain') document.documentElement.dataset.look = 'mountain';
-}catch(e){}})();`
+})();`
