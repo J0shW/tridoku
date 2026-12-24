@@ -264,10 +264,19 @@ export function TridokuGame() {
   // right, a burst of snow fills the screen and the ticket springs up in it. The mountain
   // stays over the board until the ticket closes. Reduced motion skips straight to the ticket.
   const solvingRef = useRef<string | null>(null)
+  // The run whose finish is on screen. Cleared when its ticket closes or you leave the run,
+  // so coming back later, or reopening the ticket, never replays it.
+  const [finishFor, setFinishFor] = useState<string | null>(null)
+  useEffect(
+    () => () => {
+      setFinishFor(null)
+      solvingRef.current = null
+    },
+    [runKey],
+  )
   useEffect(() => {
     if (hasStarted && !isComplete) solvingRef.current = runKey
   }, [hasStarted, isComplete, runKey])
-  const [finishFor, setFinishFor] = useState<string | null>(null)
   useEffect(() => {
     if (!isComplete) return
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -275,17 +284,19 @@ export function TridokuGame() {
     const timer = setTimeout(() => (finishing ? setFinishFor(runKey) : setShowWin(true)), finishing ? 150 : 500)
     return () => clearTimeout(timer)
   }, [isComplete, mountain, runKey])
-  const [ticketOpenedFor, setTicketOpenedFor] = useState<string | null>(null)
   const openTicket = useCallback(
     (skipped: boolean) => {
-      setTicketOpenedFor(runKey)
       setShowWin(true)
       if (skipped) trackEvent("finish_skipped", { difficulty: difficulty ?? "unknown" })
     },
-    [runKey, difficulty],
+    [difficulty],
   )
+  const closeTicket = useCallback(() => {
+    setShowWin(false)
+    setFinishFor(null)
+  }, [])
   // Shown from the finish until the ticket closes
-  const finishing = mountain && finishFor === runKey && (ticketOpenedFor !== runKey || showWin)
+  const finishing = mountain && finishFor === runKey
 
   // Keyboard support
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
@@ -592,7 +603,7 @@ export function TridokuGame() {
 
       <WinModal
         open={showWin}
-        onOpenChange={setShowWin}
+        onOpenChange={(open) => (open ? setShowWin(true) : closeTicket())}
         stats={stats}
         difficulty={difficulty || 'medium'}
         elapsedTime={elapsedTime}
@@ -601,7 +612,7 @@ export function TridokuGame() {
         getShareText={getShareText}
         mountain={mountain}
         onPlayNext={(d) => {
-          setShowWin(false)
+          closeTicket()
           changeDifficulty(d)
         }}
       />

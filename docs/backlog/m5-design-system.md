@@ -210,7 +210,7 @@ The rule from that review: **the board is the boldest thing on screen.** Blur a 
 - [ ] The PR has blurred (squint-test) screenshots of each run at 390 px, light and dark, and the board stands out first in every one.
 - [x] The TRI-058 fit and TRI-087 corner layout hold at 360×640 and 390×664 (play-through checks). *Mountain's pad sits 20 px lower than Classic's (taller signs, the run-name row, and scenery that runs a little below the board, which Josh asked for on 20 Nov): 612 of 640, 638 of 664, 565 of 568 on a 320 px SE.*
 - [x] **[Decided 19 Nov]** Players choose Classic or Mountain with a theme picker. Everything above applies to the Mountain theme; Classic keeps today's screens. *"Look: Classic / Mountain" in the ⋯ menu, remembered on the device, with `board_theme_changed`. Classic is the default. A script in `<head>` sets the theme before the first paint.*
-- [x] The picker shows on the live site (after the trailhead PR). *Classic stays the default for now; Josh to decide whether new players get Mountain.*
+- [x] The picker shows on the live site (after the trailhead PR). *Josh (24 Dec): Mountain is now the default. Anyone who picked a look keeps it.*
 
 **Check it in a preview.** On your phone, open the game and switch between the three runs. Only the board, and the thin line under the selected sign, should catch your eye. Turn on dark mode for night skiing. Open the welcome screen and read the signpost.
 
@@ -338,7 +338,7 @@ The rule from that review: **the board is the boldest thing on screen.** Blur a 
 **Done when**
 - [x] **Finishing:** the solved board turns into a snowy peak, a skier tucks and zooms down the face, then cuts a short, hard turn to the right and skis off screen right. *Josh (25 Nov): the turn changes the skier's stance, not just their angle: they sink and set their edges, switch to a carving pose (skis on edge, knees driven into the hill, inside pole planting), then rise into a tuck to exit.* *`components/mountain-finish.tsx`, Web Animations on transform and opacity only. The board itself never moves.*
 - [x] Snow sprays off the ski tails through the turn (48 small flakes, most at the apex), building into big round snowballs that spray off the left of the screen, then swoop back in as one wave across the whole screen, left to right, in front of everything. The lift ticket (TRI-105) springs in as the wave's tail sweeps past it. *Josh (25 Nov). 80 snowballs; the wave arrives at about 1.5 s, the ticket at about 1.9 s.*
-- [x] Only for a run you've just finished. Reopening a solved run goes straight to the ticket, as before. Classic has no finish.
+- [x] Only for a run you've just finished. Reopening a solved run goes straight to the ticket, as before. Classic has no finish. *Fixed 24 Dec: coming back to a run finished earlier in the same visit, or reopening its ticket, replayed the finish behind the ticket.*
 - [x] A tap anywhere skips to the ticket.
 - [x] With reduced motion on, there's no finish: the ticket opens as in Classic.
 - [x] The start-of-run ride up is removed for now, and the clock is back to the original.

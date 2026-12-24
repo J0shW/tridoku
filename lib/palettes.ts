@@ -3,7 +3,7 @@
 //  - Mountain: dual tone per run. Outer sides take the run's tint, the inner triangle a warm
 //    "sunlit" hue, and cells on both are the deepest. Dark mode ("night skiing") shares one
 //    floodlit palette. See the Mountain canvas and docs/backlog/m5-design-system.md.
-// Players will pick a theme in TRI-101; until then Mountain is preview-only (lib/board-theme.ts).
+// Players pick a theme in the More menu; Mountain is the default (lib/board-theme.ts).
 // tests/palettes.test.ts checks every palette.
 
 import type { Difficulty } from './tridoku.ts'
