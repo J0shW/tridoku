@@ -18,6 +18,7 @@ import { formatTime, type Difficulty } from "@/lib/tridoku"
 import { claimKofiPrompt } from "@/lib/win-prompts"
 import { PINS, readPins, runId } from "@/lib/pins"
 import { themeDayFor } from "@/lib/theme-days"
+import { SantaSleigh } from "@/components/santa"
 import { PinBadge } from "@/components/season-pass"
 import { cn } from "@/lib/utils"
 import type { GameStats } from "@/hooks/use-tridoku"
@@ -61,6 +62,7 @@ export function LiftTicketBody(props: Omit<WinModalProps, "open" | "onOpenChange
   const { share, copy, copied } = useShareResult(difficulty, getShareText, themeDayFor(puzzleDate ?? todayKey())?.id)
   const s = stats[difficulty]
   const date = puzzleDate ?? todayKey()
+  const themeDay = themeDayFor(date)
   const next = nextUnfinished(difficulty, stats, todayKey())
   const solvedOnDate = s.lastPlayedDate === date
   const comparison = solvedOnDate ? compareWithBest(elapsedTime, s.previousBestTime) : null
@@ -121,7 +123,13 @@ export function LiftTicketBody(props: Omit<WinModalProps, "open" | "onOpenChange
         </span>
       </div>
 
-      <div className="flex flex-col items-center px-5 pt-5 pb-4 text-center">
+      <div className="relative flex flex-col items-center px-5 pt-5 pb-4 text-center">
+        {/* Christmas: Santa stays, beside the run's shape */}
+        {themeDay?.palette === "christmas" && (
+          <div className="santa-hover pointer-events-none absolute right-3 top-6 w-[31%] max-w-32">
+            <SantaSleigh />
+          </div>
+        )}
         <RunShape run={difficulty} className="size-14" />
         <DialogTitle className="mt-2.5 font-signage text-heading font-extrabold uppercase tracking-[0.04em]">
           {DIFFICULTY_LABEL[difficulty]} · {RUN_CLASS[difficulty]}

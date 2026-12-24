@@ -8,11 +8,13 @@
 //           building into big round snowballs that fly off the left of the screen
 //   1.59 s  the snow swoops back in from the left, a wave across the whole screen
 //   2.04 s  the lift ticket springs up as the wave sweeps past it and off to the right
+// At Christmas, Santa crosses first, on his own, and the rest starts SANTA_LEAD later.
 // Everything moves with transform and opacity only (the Web Animations API), so phones run
 // it on the compositor. A tap skips straight to the ticket. Reduced motion never mounts this.
 
 import { useEffect, useRef } from "react"
 import { createPortal } from "react-dom"
+import { SantaSleigh } from "@/components/santa"
 import type { Difficulty } from "@/lib/tridoku"
 import type { ThemeDay } from "@/lib/theme-days"
 
@@ -26,6 +28,9 @@ const T = {
   swoopAfter: 480, // from the start of the turn: the wave comes back as the last spray leaves
   swoop: 1000, // the wave across the screen, left to right
 }
+// Christmas (TRI-100): Santa has the sky to himself before the skier sets off
+const SANTA_LEAD = 1700
+const SANTA_FLIGHT = 2100
 const TURN_AT = T.skierStart + T.descent
 const SWOOP_AT = TURN_AT + T.swoopAfter
 // The ticket springs in while the wave covers the screen, so its tail reveals it
@@ -122,39 +127,6 @@ function SkierFigure({ tuckRef, skisRef, bodyRef, carveRef }: SkierRefs) {
 
 const FIREWORK_COLOURS = ["#f2b33d", "#ec6fa4", "#2fb8b0"]
 
-/** Santa's sleigh and two reindeer, flying left: a silhouette with a red coat. */
-function SantaSleigh() {
-  return (
-    <svg width="132" height="44" viewBox="0 0 132 44" aria-hidden="true" className="text-fg">
-      <g fill="currentColor">
-        {/* reindeer: body, legs mid-leap, head and antlers */}
-        {[0, 34].map((x) => (
-          <g key={x} transform={`translate(${x} ${x ? 3 : 0})`}>
-            <path d="M8 18c2-3 8-4 14-3l5 1c2 0 3 2 2 4l-3 1c-4 1-10 1-14 0l-3 5-2-1 2-5c-1 0-2-1-1-2Z" />
-            <path d="M24 20l5 6-1 1-6-5ZM11 21l-5 5 1 1 6-4Z" />
-            <path d="M7 18c-2-1-4-3-4-6l2-1c0 2 1 4 3 5Z" />
-            <path d="M4 11 2 6M4 11 6 6.5M4 11 0.5 9" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" fill="none" />
-          </g>
-        ))}
-        {/* reins */}
-        <path d="M27 20 C45 22 55 24 74 25" stroke="currentColor" strokeWidth="0.8" fill="none" />
-        {/* sleigh with a curled runner */}
-        <path d="M72 24h40c4 0 6-3 6-7l1-3h3l-1 4c0 7-4 11-10 11H76c-3 0-4-2-4-5Z" />
-        <path d="M70 33h42c4 0 6-1 8-3l1 1c-2 3-5 4-9 4H72c-2 0-3-1-2-2Z" />
-        <path d="M80 29v4M106 29v4" stroke="currentColor" strokeWidth="1.4" />
-      </g>
-      {/* Santa: red coat and hat, white trim, and his sack */}
-      <circle cx="108" cy="14" r="7" fill="#7a5a40" />
-      <path d="M88 24c0-7 3-12 8-12s8 5 8 12Z" fill="#d6453a" />
-      <path d="M88 23h16" stroke="#f2f4f7" strokeWidth="2" />
-      <circle cx="96" cy="9" r="3.4" fill="#f1c9a5" />
-      <path d="M92.5 7.5c1-4 5-5.5 8-3.5l1.5 3Z" fill="#d6453a" />
-      <circle cx="102.4" cy="7.2" r="1.3" fill="#f2f4f7" />
-      <path d="M93 10.5c1 3 5 3 6 0Z" fill="#f2f4f7" />
-    </svg>
-  )
-}
-
 interface MountainFinishProps {
   run: Difficulty
   /** TRI-100: Christmas puts a star on the peak and sends Santa past; New Year sets off fireworks */
@@ -164,7 +136,7 @@ interface MountainFinishProps {
 }
 
 export function MountainFinish({ run, themeDay = null, onTicket }: MountainFinishProps) {
-  const christmas = themeDay?.id === "christmas"
+  const christmas = themeDay?.palette === "christmas"
   const newYear = themeDay?.palette === "new-year"
   const rootRef = useRef<HTMLButtonElement>(null)
   const mountainRef = useRef<SVGGElement>(null)
@@ -193,6 +165,7 @@ export function MountainFinish({ run, themeDay = null, onTicket }: MountainFinis
     const sprayLayer = sprayRef.current
     if (!root || !skier || !burst || !sprayLayer) return
     const box = root.getBoundingClientRect()
+    const wait = santaRef.current ? SANTA_LEAD : 0
     // The skier's layer is fixed to the screen; line it up with the board
     skier.style.left = `${box.left}px`
     skier.style.top = `${box.top}px`
@@ -279,7 +252,7 @@ export function MountainFinish({ run, themeDay = null, onTicket }: MountainFinis
       if (prev && (prev.flip !== st.flip || prev.pose.tuck !== st.pose.tuck)) emit({ ...prev, p: st.p }, st.at - 6)
       emit(st, st.at)
     })
-    const timing = { duration: total, delay: T.skierStart }
+    const timing = { duration: total, delay: T.skierStart + wait }
     play(skier, [{ opacity: 0, offset: 0 }, { opacity: 1, offset: 0.04 }], timing)
     play(skier.firstElementChild, frames, timing)
     play(tuckRef.current, tuckF, timing)
@@ -289,7 +262,7 @@ export function MountainFinish({ run, themeDay = null, onTicket }: MountainFinis
 
     // The track carves in behind the skier
     for (const path of trackRefs.current) {
-      play(path, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: T.descent + T.turn, delay: T.skierStart, easing: "cubic-bezier(0.55, 0, 0.9, 0.55)" })
+      play(path, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: T.descent + T.turn, delay: T.skierStart + wait, easing: "cubic-bezier(0.55, 0, 0.9, 0.55)" })
     }
 
     // 3. The snow. As the edges bite, snow sprays off the tails of the skis, away from the
@@ -314,7 +287,7 @@ export function MountainFinish({ run, themeDay = null, onTicket }: MountainFinis
       // From the tails: a little behind and below the feet
       return { x: fx + back[0] * 14 * unit, y: fy + 4 * unit, dir: [dir[0] / dl, dir[1] / dl] as Pt }
     }
-    const turnAt = (s: number) => TURN_AT + s * T.turn
+    const turnAt = (s: number) => TURN_AT + wait + s * T.turn
 
     // The spray off the skis: small, fast and short-lived, the most at the apex
     const flakes = Array.from(sprayLayer.children) as HTMLElement[]
@@ -385,27 +358,30 @@ export function MountainFinish({ run, themeDay = null, onTicket }: MountainFinis
       }
       anims.current.push(
         // Never before this ball's own spray has left the screen
-        ball.animate(swoop, { duration: T.swoop, delay: Math.max(SWOOP_AT + lead, sprayDelay + sprayFor + 16), easing: "cubic-bezier(0.3, 0.15, 0.4, 1)", fill: "forwards" }),
+        ball.animate(swoop, { duration: T.swoop, delay: Math.max(SWOOP_AT + wait + lead, sprayDelay + sprayFor + 16), easing: "cubic-bezier(0.3, 0.15, 0.4, 1)", fill: "forwards" }),
       )
     })
 
     // 4. Theme day extras (TRI-100), while the skier comes down and before the snow
-    // Christmas: a star drops onto the peak (the board is the tree) and Santa crosses the sky
+    // Christmas: Santa crosses in front of the mountain, and as he passes the peak a star
+    // drops onto it (the board is the tree)
     play(starRef.current, [
       { transform: "translateY(-2.6px) scale(0)", opacity: 0 },
       { transform: "translateY(0.2px) scale(1.25)", opacity: 1, offset: 0.6 },
       { transform: "translateY(0) scale(1)", opacity: 1 },
-    ], { duration: 520, delay: 180, easing: "cubic-bezier(0.3, 1.4, 0.5, 1)" })
+    ], { duration: 520, delay: 1150, easing: "cubic-bezier(0.3, 1.4, 0.5, 1)" })
     const santa = santaRef.current
     if (santa) {
-      const y = Math.max(56, box.top + box.height * 0.04)
+      const size = 132
+      santa.style.width = `${size}px`
+      const y = Math.max(56, box.top + box.height * 0.2)
       const sf: Keyframe[] = []
       for (let i = 0; i <= 8; i++) {
         const k = i / 8
-        const x = window.innerWidth + 30 - k * (window.innerWidth + 200)
+        const x = window.innerWidth + 20 - k * (window.innerWidth + size + 40)
         sf.push({ offset: k, transform: `translate(${x}px, ${y - Math.sin(Math.PI * k) * 26 - k * 10}px) rotate(${-4 + 8 * k}deg)` })
       }
-      play(santa, sf, { duration: 1500, delay: 250 })
+      play(santa, sf, { duration: SANTA_FLIGHT, delay: 200 })
     }
     // New Year: three bursts of fireworks over the peak
     const fw = fireworksRef.current
@@ -440,7 +416,7 @@ export function MountainFinish({ run, themeDay = null, onTicket }: MountainFinis
       if (done.current) return
       done.current = true
       onTicketRef.current(false)
-    }, TICKET_AT)
+    }, TICKET_AT + wait)
     const all = anims.current
     return () => {
       clearTimeout(t)

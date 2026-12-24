@@ -26,6 +26,7 @@ import { useTheme } from "next-themes"
 import { applyPalette, getPalette, type BoardTheme } from "@/lib/palettes"
 import { applyLook, boardThemeStore, saveBoardTheme, THEME_PICKER_ENABLED } from "@/lib/board-theme"
 import { MountainFinish } from "@/components/mountain-finish"
+import { SantaSleigh } from "@/components/santa"
 import { MountainScenery, RUN_CLASS, RunShape, RunSigns } from "@/components/mountain"
 import { RunCompleteCard } from "@/components/lift-ticket"
 import Link from "next/link"
@@ -501,6 +502,13 @@ export function TridokuGame() {
                   onResume={togglePause}
                   flash={undoFeedback}
                 />
+                {/* Christmas: Santa stays by the peak of a finished board, in the
+                    space under the timer that Undo leaves (TRI-100) */}
+                {isComplete && !finishing && themeDay?.palette === "christmas" && (
+                  <div className="santa-hover pointer-events-none absolute left-0 top-12 w-[31%]">
+                    <SantaSleigh />
+                  </div>
+                )}
                 {finishing && <MountainFinish key={runKey} run={difficulty ?? "easy"} themeDay={themeDay} onTicket={openTicket} />}
               </div>
             </div>

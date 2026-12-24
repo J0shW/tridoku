@@ -141,7 +141,7 @@ export function MountainScenery({
   ground?: number
 }) {
   const snow = !!themeDay?.snow
-  const lights = themeDay?.id === "christmas"
+  const lights = themeDay?.palette === "christmas"
   const sparkles = themeDay?.palette === "new-year"
   return (
     <div

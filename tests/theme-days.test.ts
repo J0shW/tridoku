@@ -5,13 +5,14 @@ import { getPalette } from '@/lib/palettes'
 
 describe('themeDayFor', () => {
   it('picks the days Josh chose', () => {
+    expect(themeDayFor('2026-12-24')).toMatchObject({ id: 'christmas-eve', name: 'Christmas Eve', palette: 'christmas' })
     expect(themeDayFor('2026-12-25')?.id).toBe('christmas')
     expect(themeDayFor('2026-12-31')?.id).toBe('new-years-eve')
     expect(themeDayFor('2027-01-01')?.id).toBe('new-years-day')
   })
 
   it('gives the rest of December the general winter look, with no header line', () => {
-    for (const d of ['2026-12-01', '2026-12-24', '2026-12-26', '2026-12-30']) {
+    for (const d of ['2026-12-01', '2026-12-23', '2026-12-26', '2026-12-30']) {
       expect(themeDayFor(d)).toMatchObject({ id: 'winter', name: null, palette: null })
     }
   })
