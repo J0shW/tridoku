@@ -208,6 +208,25 @@
 .dark[data-look="mountain"][data-run="easy"] { --toggle-on: #1c3a2b; --toggle-on-fg: #8fd3a8; }
 .dark[data-look="mountain"][data-run="medium"] { --toggle-on: #1d3150; --toggle-on-fg: #8fb4ef; }
 .dark[data-look="mountain"][data-run="hard"] { --toggle-on: #2a3a52; --toggle-on-fg: #e6edf5; }
+/* The Mountain board before the game sets a run's palette, and on pages without a game (How
+   to play): the Easy palette, or the night one. Same values as lib/palettes.ts, checked by
+   tests/palettes.test.ts. */
+[data-look="mountain"] {
+  --board-cell-none: #fbfdfb;
+  --board-cell-outer: #d2ecd9;
+  --board-cell-inner: #f5e2b2;
+  --board-cell-overlap: #aec98f;
+  --board-region-line: #1c2733;
+  --board-digit-given: #1c2733;
+  --board-digit-entry: #1e3a5f;
+  --board-digit-note: #2a3542;
+}
+.dark[data-look="mountain"] {
+  --board-cell-none: #e9eef4;
+  --board-cell-outer: #c9dbea;
+  --board-cell-inner: #ecd6bc;
+  --board-cell-overlap: #a9b2cf;
+}
 [data-look="mountain"] { --toggle-on-border: var(--toggle-on-fg); }
 /* TRI-107: the Mountain finish. The board turns into a snowy mountain (lit and shaded faces),
    a skier races down, and a burst of snowballs fills the screen around the ticket. The burst

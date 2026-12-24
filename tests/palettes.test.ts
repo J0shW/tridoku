@@ -1,8 +1,9 @@
 // TRI-102: every board palette keeps its rule shades apart and stays readable.
 // A new palette, theme or theme day (TRI-100) must pass these before it ships.
 
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { ALL_PALETTES, SELECTION_STROKE, getPalette } from '@/lib/palettes'
+import { ALL_PALETTES, SELECTION_STROKE, getPalette, paletteVars } from '@/lib/palettes'
 import { colourDistance, contrast, luminance } from '@/lib/contrast'
 
 describe.each(Object.entries(ALL_PALETTES))('the %s palette', (_name, p) => {
@@ -49,5 +50,21 @@ describe('getPalette', () => {
     const day = (['easy', 'medium', 'hard'] as const).map((d) => getPalette('mountain', d, false).outer)
     expect(new Set(day).size).toBe(3)
     expect(getPalette('mountain', 'easy', true)).toBe(getPalette('mountain', 'hard', true))
+  })
+})
+
+describe('globals.css', () => {
+  const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8')
+  const block = (selector: string) =>
+    Object.fromEntries(
+      [...css.matchAll(new RegExp(`^${selector.replace(/[.[\]]/g, '\\$&')} \\{([^}]*--board-cell-none[^}]*)\\}`, 'gm'))]
+        .flatMap((m) => [...m[1].matchAll(/(--board-[\w-]+):\s*([^;]+);/g)])
+        .map((m) => [m[1], m[2]]),
+    )
+
+  it('starts Mountain on the Easy palette, and the night one in dark mode', () => {
+    const day = block('[data-look="mountain"]')
+    expect(day).toEqual(paletteVars(getPalette('mountain', 'easy', false)))
+    expect({ ...day, ...block('.dark[data-look="mountain"]') }).toEqual(paletteVars(getPalette('mountain', 'easy', true)))
   })
 })
