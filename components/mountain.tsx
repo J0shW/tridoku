@@ -180,7 +180,8 @@ export function MountainScenery({
           ))}
       </svg>
       {snow && (
-        <div className="scene-flakes absolute inset-0" style={{ containerType: "size" }}>
+        // The snow stops at the board's base line too, so none shows in the strip below it
+        <div className="scene-flakes absolute inset-x-0 top-0 overflow-hidden" style={{ bottom: ground, containerType: "size" }}>
           {FLAKES.map((f, i) => (
             <span
               key={i}
