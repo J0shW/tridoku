@@ -9,7 +9,10 @@
 //           building into big round snowballs that fly off the left of the screen
 //   2.28 s  the snow swoops back in from the left, a wave across the whole screen
 //   2.73 s  the lift ticket springs up as the wave sweeps past it and off to the right
-// At Christmas, Santa crosses first, on his own, and the rest starts SANTA_LEAD later.
+// At Christmas there's no skier (Josh, 24 Dec: with Santa and the star it was too much):
+//   0.15 s  Santa crosses the sky to the left, and a star lands on the peak as he passes
+//   2.00 s  he comes back along the foot of the mountain and pulls up at the bottom right
+//   3.35 s  the snow sweeps in, and the ticket springs up behind it
 // Everything moves with transform and opacity only (the Web Animations API), so phones run
 // it on the compositor. A tap skips straight to the ticket. Reduced motion never mounts this.
 
@@ -29,13 +32,13 @@ const T = {
   swoopAfter: 480, // from the start of the turn: the wave comes back as the last spray leaves
   swoop: 1000, // the wave across the screen, left to right
 }
-// Christmas (TRI-100): Santa has the sky to himself before the skier sets off; he's well past the peak by then
-const SANTA_LEAD = 1300
-const SANTA_FLIGHT = 2100
+// Christmas (TRI-100): Santa's two passes, and when the snow comes in
+const SANTA = { size: 132, start: 150, cross: 1700, backAt: 2000, back: 1250, snowAt: 3350 }
 const TURN_AT = T.skierStart + T.descent
 const SWOOP_AT = TURN_AT + T.swoopAfter
-// The ticket springs in while the wave covers the screen, so its tail reveals it
-const TICKET_AT = SWOOP_AT + T.swoop * 0.45
+// The ticket springs in this long after the wave starts, while it covers the screen, so its
+// tail reveals it
+const TICKET_AFTER = T.swoop * 0.45
 
 // Board units: the board is 18 wide, the triangle's base is at y = 15.588
 const VB = { x: -0.2, y: -0.2, w: 18.4, h: 15.988 }
@@ -205,12 +208,15 @@ export function MountainFinish({ run, themeDay = null, onTicket }: MountainFinis
     const skier = skierRef.current
     const burst = burstRef.current
     const sprayLayer = sprayRef.current
-    if (!root || !skier || !burst || !sprayLayer) return
+    const santa = santaRef.current
+    if (!root || !burst || !sprayLayer) return
     const box = root.getBoundingClientRect()
-    const wait = santaRef.current ? SANTA_LEAD : 0
+    const swoopAt = santa ? SANTA.snowAt : SWOOP_AT
     // The skier's layer is fixed to the screen; line it up with the board
-    skier.style.left = `${box.left}px`
-    skier.style.top = `${box.top}px`
+    if (skier) {
+      skier.style.left = `${box.left}px`
+      skier.style.top = `${box.top}px`
+    }
     const toPx = ([x, y]: Pt): Pt => [((x - VB.x) / VB.w) * box.width, ((y - VB.y) / VB.h) * box.height]
     const play = (el: Element | null | undefined, frames: Keyframe[], opts: KeyframeAnimationOptions) => {
       if (!el) return
@@ -223,7 +229,8 @@ export function MountainFinish({ run, themeDay = null, onTicket }: MountainFinis
       { opacity: 1, transform: "scale(1)" },
     ], { duration: T.mountainIn, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" })
 
-    // 2. The skier's line, sampled so speed, pose and lean can be shaped frame by frame
+    // 2. The skier (not at Christmas: nothing is drawn, so these have nothing to move).
+    // The line, sampled so speed, pose and lean can be shaped frame by frame
     const exitX = window.innerWidth - box.left + 60
     const total = T.descent + T.turn + T.exit
     type Pose = { tuck: number; ski: number; lean: number; sink: number; carveLean: number; carveSink: number }
@@ -307,10 +314,10 @@ export function MountainFinish({ run, themeDay = null, onTicket }: MountainFinis
       if (prev && (prev.flip !== st.flip || prev.pose.tuck !== st.pose.tuck)) emit({ ...prev, p: st.p }, st.at - 6)
       emit(st, st.at)
     })
-    const timing = { duration: total, delay: T.skierStart + wait }
+    const timing = { duration: total, delay: T.skierStart }
     // The last frame matters: without it the browser fades back to the element's own opacity, 0
     play(skier, [{ opacity: 0, offset: 0 }, { opacity: 1, offset: 0.04 }, { opacity: 1, offset: 1 }], timing)
-    play(skier.firstElementChild, frames, timing)
+    play(skier?.firstElementChild, frames, timing)
     play(tuckRef.current, tuckF, timing)
     play(carveRef.current, carveF, timing)
     play(skisRef.current, skis, timing)
@@ -322,7 +329,7 @@ export function MountainFinish({ run, themeDay = null, onTicket }: MountainFinis
     const drawn: Keyframe[] = []
     for (let i = 0; i <= 12; i++) drawn.push({ offset: (i / 12) * runShare, strokeDashoffset: 1 - covered(i / 12) * down })
     for (let i = 1; i <= 8; i++) drawn.push({ offset: runShare + (i / 8) * (1 - runShare), strokeDashoffset: (1 - turnProgress(i / 8)) * (1 - down) })
-    for (const path of trackRefs.current) play(path, drawn, { duration: T.descent + T.turn, delay: T.skierStart + wait })
+    for (const path of trackRefs.current) play(path, drawn, { duration: T.descent + T.turn, delay: T.skierStart })
 
     // 3. The snow. As the edges bite, snow sprays off the tails of the skis, away from the
     // turn: up and to the left. Through the carve it builds into big snowballs that fly off
@@ -346,7 +353,7 @@ export function MountainFinish({ run, themeDay = null, onTicket }: MountainFinis
       // From the tails: a little behind and below the feet
       return { x: fx + back[0] * 14 * unit, y: fy + 4 * unit, dir: [dir[0] / dl, dir[1] / dl] as Pt }
     }
-    const turnAt = (s: number) => TURN_AT + wait + s * T.turn
+    const turnAt = (s: number) => TURN_AT + s * T.turn
 
     // The spray off the skis: small, fast and short-lived, the most at the apex
     const throwFlake = (flake: HTMLElement, { x, y, dir }: { x: number; y: number; dir: Pt }, start: number) => {
@@ -382,7 +389,7 @@ export function MountainFinish({ run, themeDay = null, onTicket }: MountainFinis
       const t = c.t + (puffRand() - 0.35) * CARVE_HALF
       const [px, py] = toPx(runAt(covered(t)))
       const from = { x: box.left + px - c.to * 12 * unit, y: box.top + py + 2 * unit, dir: [-c.to * 0.9, -0.3] as Pt }
-      throwFlake(flake, from, T.skierStart + wait + t * T.descent)
+      throwFlake(flake, from, T.skierStart + t * T.descent)
     })
 
     const balls = Array.from(burst.children) as HTMLElement[]
@@ -410,7 +417,7 @@ export function MountainFinish({ run, themeDay = null, onTicket }: MountainFinis
       }
       const sprayDelay = turnAt(from)
       const sprayFor = T.spray - rand() * 120
-      play(ball, spray, { duration: sprayFor, delay: sprayDelay, easing: "cubic-bezier(0.15, 0.7, 0.4, 1)" })
+      if (!santa) play(ball, spray, { duration: sprayFor, delay: sprayDelay, easing: "cubic-bezier(0.15, 0.7, 0.4, 1)" })
 
       // Swoop: back in from the left as a wave that fills the screen, then away to the right.
       // Every ball travels the same distance, so the wave holds its shape; the middle leads,
@@ -429,30 +436,49 @@ export function MountainFinish({ run, themeDay = null, onTicket }: MountainFinis
       }
       anims.current.push(
         // Never before this ball's own spray has left the screen
-        ball.animate(swoop, { duration: T.swoop, delay: Math.max(SWOOP_AT + wait + lead, sprayDelay + sprayFor + 16), easing: "cubic-bezier(0.3, 0.15, 0.4, 1)", fill: "forwards" }),
+        ball.animate(swoop, { duration: T.swoop, delay: santa ? swoopAt + lead : Math.max(swoopAt + lead, sprayDelay + sprayFor + 16), easing: "cubic-bezier(0.3, 0.15, 0.4, 1)", fill: "forwards" }),
       )
     })
 
-    // 4. Theme day extras (TRI-100), while the skier comes down and before the snow
+    // 4. Theme day extras (TRI-100), before the snow
     // Christmas: Santa crosses in front of the mountain, and as he passes the peak a star
     // drops onto it (the board is the tree)
     play(starRef.current, [
       { transform: "translateY(-2.6px) scale(0)", opacity: 0 },
       { transform: "translateY(0.2px) scale(1.25)", opacity: 1, offset: 0.6 },
       { transform: "translateY(0) scale(1)", opacity: 1 },
-    ], { duration: 520, delay: 1150, easing: "cubic-bezier(0.3, 1.4, 0.5, 1)" })
-    const santa = santaRef.current
+    ], { duration: 520, delay: 800, easing: "cubic-bezier(0.3, 1.4, 0.5, 1)" })
     if (santa) {
-      const size = 132
+      const { size } = SANTA
       santa.style.width = `${size}px`
-      const y = Math.max(56, box.top + box.height * 0.2)
+      const W = window.innerWidth
+      const total = SANTA.back + SANTA.backAt - SANTA.start
       const sf: Keyframe[] = []
+      // Out: across the sky, right to left, in a gentle arc
+      const high = Math.max(56, box.top + box.height * 0.2)
       for (let i = 0; i <= 8; i++) {
         const k = i / 8
-        const x = window.innerWidth + 20 - k * (window.innerWidth + size + 40)
-        sf.push({ offset: k, transform: `translate(${x}px, ${y - Math.sin(Math.PI * k) * 26 - k * 10}px) rotate(${-4 + 8 * k}deg)` })
+        const x = W + 20 - k * (W + size + 40)
+        sf.push({ offset: (k * SANTA.cross) / total, transform: `translate(${x}px, ${high - Math.sin(Math.PI * k) * 26 - k * 10}px) rotate(${-4 + 8 * k}deg) scaleX(1)` })
       }
-      play(santa, sf, { duration: SANTA_FLIGHT, delay: 200 })
+      // Back: turned round, just below the board, slowing to a stop at the bottom right
+      const low = box.bottom + 2
+      const x0 = -size - 20
+      const x1 = box.right - size
+      for (let i = 0; i <= 12; i++) {
+        const k = i / 12
+        const eased = 1 - Math.pow(1 - k, 2.2)
+        // The nose lifts as he brakes, then settles
+        const brake = Math.sin(Math.PI * Math.max(0, (k - 0.55) / 0.45)) * -5
+        sf.push({ offset: Math.min(1, (SANTA.backAt - SANTA.start + k * SANTA.back) / total), transform: `translate(${x0 + (x1 - x0) * eased}px, ${low - Math.sin(Math.PI * 2 * k) * 4 * (1 - k)}px) rotate(${brake}deg) scaleX(-1)` })
+      }
+      play(santa, sf, { duration: total, delay: SANTA.start })
+      // At night the snowy face needs him dark, but the page below it needs him light. He
+      // changes while he's off screen
+      if (document.documentElement.classList.contains("dark"))
+        play(santa.firstElementChild, [{ color: "#24364d" }, { color: "#c9d6e6" }], { duration: 1, delay: SANTA.backAt - 50 })
+      // Gone under the snow: from here he's on the ticket
+      play(santa, [{ opacity: 1 }, { opacity: 0 }], { duration: 120, delay: swoopAt + TICKET_AFTER })
     }
     // New Year: three bursts of fireworks over the peak
     const fw = fireworksRef.current
@@ -487,7 +513,7 @@ export function MountainFinish({ run, themeDay = null, onTicket }: MountainFinis
       if (done.current) return
       done.current = true
       onTicketRef.current(false)
-    }, TICKET_AT + wait)
+    }, swoopAt + TICKET_AFTER)
     const all = anims.current
     return () => {
       clearTimeout(t)
@@ -545,7 +571,7 @@ export function MountainFinish({ run, themeDay = null, onTicket }: MountainFinis
             <path d="M8.2 4.6q.9-.3 1.6 0" />
           </g>
           {/* Two ski tracks, carved in as the skier passes */}
-          {[-0.12, 0.12].map((o, i) => (
+          {!christmas && [-0.12, 0.12].map((o, i) => (
             <path
               key={o}
               ref={(el) => {
@@ -599,7 +625,7 @@ export function MountainFinish({ run, themeDay = null, onTicket }: MountainFinis
               </div>
             )}
             <div ref={sprayRef} className="snow-burst" aria-hidden="true">
-              {Array.from({ length: FLAKES + PUFF * CARVES.length }, (_, i) => (
+              {!christmas && Array.from({ length: FLAKES + PUFF * CARVES.length }, (_, i) => (
                 <span key={i} className="snowball ski-spray" />
               ))}
             </div>
@@ -609,11 +635,13 @@ export function MountainFinish({ run, themeDay = null, onTicket }: MountainFinis
               ))}
             </div>
             {/* The skier rides in front of the snow, so the turn and the exit stay visible */}
-            <div ref={skierRef} className="finish-skier" style={{ opacity: 0 }} aria-hidden="true">
-              <div style={{ willChange: "transform", transformOrigin: "17px 30px" }}>
-                <SkierFigure tuckRef={tuckRef} skisRef={skisRef} bodyRef={bodyRef} carveRef={carveRef} />
+            {!christmas && (
+              <div ref={skierRef} className="finish-skier" style={{ opacity: 0 }} aria-hidden="true">
+                <div style={{ willChange: "transform", transformOrigin: "17px 30px" }}>
+                  <SkierFigure tuckRef={tuckRef} skisRef={skisRef} bodyRef={bodyRef} carveRef={carveRef} />
+                </div>
               </div>
-            </div>
+            )}
           </>,
           document.body,
         )}
